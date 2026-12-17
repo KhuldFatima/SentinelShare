@@ -1,0 +1,13 @@
+package com.sentinelshare;
+
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+
+@SpringBootApplication
+public class SentinelshareApplication {
+
+	public static void main(String[] args) {
+		SpringApplication.run(SentinelshareApplication.class, args);
+	}
+
+}
