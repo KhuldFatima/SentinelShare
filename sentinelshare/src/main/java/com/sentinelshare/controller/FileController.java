@@ -1,0 +1,75 @@
+package com.sentinelshare.controller;
+
+import com.sentinelshare.links.FileRecord;
+import com.sentinelshare.links.LinkService;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.nio.charset.StandardCharsets;
+import java.util.Map;
+
+@RestController
+@RequestMapping("/api/files")
+public class FileController {
+
+    private final LinkService linkService;
+
+    public FileController(LinkService linkService) {
+        this.linkService = linkService;
+    }
+
+    @PostMapping("/upload")
+    public Map<String, Object> upload(
+            @RequestParam("file") MultipartFile file,
+            @RequestParam(value = "password", required = false) String password,
+            @RequestParam(value = "expiryHours", defaultValue = "2") int expiryHours,
+            @RequestParam(value = "maxDownloads", defaultValue = "1") int maxDownloads) throws Exception {
+
+        if (file.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "File is empty");
+        }
+        if (expiryHours < 1 || expiryHours > 168 || maxDownloads < 1 || maxDownloads > 100) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid expiry or download limit");
+        }
+        String name = file.getOriginalFilename();
+        if (name == null || name.isBlank()) {
+            name = "download.bin";
+        }
+
+        FileRecord record = linkService.create(name, file.getBytes(), password, expiryHours, maxDownloads);
+
+        return Map.of(
+                "token", record.getClaimToken(),
+                "claimUrl", "/download.html?token=" + record.getClaimToken(),
+                "expiresAt", record.getExpiresAt().toString(),
+                "maxDownloads", record.getMaxDownloads());
+    }
+
+    // Use POST when sending a password, so it never appears in the URL
+    @RequestMapping(value = "/download/{token}", method = {RequestMethod.GET, RequestMethod.POST})
+    public ResponseEntity<byte[]> download(
+            @PathVariable("token") String token,
+            @RequestParam(value = "password", required = false) String password) throws Exception {
+
+        LinkService.Download result = linkService.download(token, password);
+
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment()
+                        .filename(result.fileName(), StandardCharsets.UTF_8).build().toString())
+                .header(HttpHeaders.CACHE_CONTROL, "no-store")
+                .contentType(MediaType.APPLICATION_OCTET_STREAM)
+                .body(result.data());
+    }
+
+    @DeleteMapping("/{token}/destroy")
+    public Map<String, String> destroy(@PathVariable("token") String token) {
+        linkService.destroy(token);
+        return Map.of("status", "DESTROYED");
+    }
+}
