@@ -1,5 +1,6 @@
 package com.sentinelshare.links;
 
+import com.sentinelshare.audit.AuditLoggerService;
 import com.sentinelshare.auth.PasswordService;
 import com.sentinelshare.security.CryptoService;
 import com.sentinelshare.security.IntegrityService;
@@ -8,6 +9,8 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
+
+
 
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
@@ -21,6 +24,7 @@ import java.util.Arrays;
 import java.util.Base64;
 import java.util.UUID;
 
+
 @Service
 public class LinkService {
 
@@ -31,6 +35,7 @@ public class LinkService {
     private final CryptoService cryptoService;
     private final IntegrityService integrityService;
     private final SecureWipeService wipeService;
+    private final AuditLoggerService auditLoggerService;
     private final SecretKey masterKey;
     private final Path storageDir;
     private final SecureRandom random = new SecureRandom();
@@ -39,6 +44,7 @@ public class LinkService {
                        PasswordService passwordService,
                        CryptoService cryptoService,
                        IntegrityService integrityService,
+                       AuditLoggerService auditLoggerService,
                        SecureWipeService wipeService,
                        @Value("${sentinelshare.master-key:}") String masterKeyBase64,
                        @Value("${sentinelshare.storage-dir:uploads}") String storageDir) throws Exception {
@@ -47,6 +53,7 @@ public class LinkService {
         this.cryptoService = cryptoService;
         this.integrityService = integrityService;
         this.wipeService = wipeService;
+        this.auditLoggerService = auditLoggerService;
         // No key configured: make a temporary one (fine because H2 is in-memory too)
         this.masterKey = masterKeyBase64.isBlank()
                 ? cryptoService.generateKey()
@@ -186,7 +193,7 @@ public class LinkService {
             // Never log the real token: anyone reading the logs could use it
             String tokenRef = integrityService.computeSha256(
                     record.getClaimToken().getBytes(StandardCharsets.UTF_8)).substring(0, 12);
-            // TEMPORARY: after Khadija's code is merged, replace the next line with
+           auditLoggerService.log(tokenRef, eventType, details);
             // auditLoggerService.log(tokenRef, eventType, details);
             System.out.println("[AUDIT] " + tokenRef + " " + eventType + " - " + details);
         } catch (Exception e) {
