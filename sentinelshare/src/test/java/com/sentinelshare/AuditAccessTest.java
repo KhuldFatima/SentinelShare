@@ -34,25 +34,25 @@ class AuditAccessTest {
 
     @Test
     void ordinaryUserIsForbidden() throws Exception {
-        mockMvc.perform(get("/api/audit/logs").header("X-User-Role", "USER"))
+        mockMvc.perform(get("/api/audit/logs").sessionAttr("role", "SENDER"))
                 .andExpect(status().isForbidden());
-        mockMvc.perform(get("/api/audit/alerts").header("X-User-Role", "USER"))
+        mockMvc.perform(get("/api/audit/alerts").sessionAttr("role", "SENDER"))
                 .andExpect(status().isForbidden());
-        mockMvc.perform(get("/api/audit/export/csv").header("X-User-Role", "USER"))
+        mockMvc.perform(get("/api/audit/export/csv").sessionAttr("role", "SENDER"))
                 .andExpect(status().isForbidden());
-        mockMvc.perform(get("/api/audit/export/txt").header("X-User-Role", "USER"))
+        mockMvc.perform(get("/api/audit/export/txt").sessionAttr("role", "SENDER"))
                 .andExpect(status().isForbidden());
     }
 
     @Test
     void adminUserIsAllowed() throws Exception {
-        mockMvc.perform(get("/api/audit/logs").header("X-User-Role", "ADMIN"))
+        mockMvc.perform(get("/api/audit/logs").sessionAttr("role", "ADMIN"))
                 .andExpect(status().isOk());
-        mockMvc.perform(get("/api/audit/alerts").header("X-User-Role", "ADMIN"))
+        mockMvc.perform(get("/api/audit/alerts").sessionAttr("role", "ADMIN"))
                 .andExpect(status().isOk());
-        mockMvc.perform(get("/api/audit/export/csv").header("X-User-Role", "ADMIN"))
+        mockMvc.perform(get("/api/audit/export/csv").sessionAttr("role", "ADMIN"))
                 .andExpect(status().isOk());
-        mockMvc.perform(get("/api/audit/export/txt").header("X-User-Role", "ADMIN"))
+        mockMvc.perform(get("/api/audit/export/txt").sessionAttr("role", "ADMIN"))
                 .andExpect(status().isOk());
     }
 }

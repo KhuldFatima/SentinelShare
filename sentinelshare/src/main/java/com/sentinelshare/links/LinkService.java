@@ -68,7 +68,7 @@ public class LinkService {
     }
 
     public FileRecord create(String fileName, byte[] plaintext, String password,
-                             int expiryHours, int maxDownloads) throws Exception {
+                             int expiryHours, int maxDownloads, Long ownerId) throws Exception {
         SecretKey dek = cryptoService.generateKey();
         byte[] encrypted = cryptoService.encrypt(plaintext, dek);
 
@@ -76,6 +76,7 @@ public class LinkService {
         Files.write(path, encrypted);
 
         FileRecord record = new FileRecord();
+        record.setOwnerId(ownerId);
         record.setOriginalFileName(fileName);
         record.setStoredPath(path.toString());
         record.setWrappedDek(cryptoService.wrapKey(dek, masterKey));
@@ -142,8 +143,12 @@ public class LinkService {
     }
 
     /** Manual kill switch. */
-    public synchronized void destroy(String token) {
+    public synchronized void destroy(String token, Long userId) {
         FileRecord record = find(token);
+        if (!userId.equals(record.getOwnerId())) {
+            audit(record, "ACCESS_DENIED", "Destroy attempted by non-owner");
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only the owner can destroy this link");
+        }
         if (record.getStatus() != FileRecord.Status.ACTIVE) {
             throw new ResponseStatusException(HttpStatus.GONE, "Already removed");
         }

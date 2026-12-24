@@ -32,6 +32,8 @@ public class FileRecord {
     @Column(unique = true, nullable = false)
     private String claimToken;
 
+    private Long ownerId;
+
     private int maxDownloads = 1;
     private int downloadCount = 0;
     private Instant expiresAt = Instant.now().plusSeconds(2 * 60 * 60);
@@ -44,6 +46,8 @@ public class FileRecord {
     public Long getId() { return id; }
     public String getOriginalFileName() { return originalFileName; }
     public void setOriginalFileName(String v) { originalFileName = v; }
+    public Long getOwnerId() { return ownerId; }
+    public void setOwnerId(Long v) { ownerId = v; }
     public String getStoredPath() { return storedPath; }
     public void setStoredPath(String v) { storedPath = v; }
     public String getWrappedDek() { return wrappedDek; }

@@ -3,6 +3,7 @@ package com.sentinelshare.controller;
 import com.sentinelshare.audit.AuditLog;
 import com.sentinelshare.audit.AuditLogRepository;
 import com.sentinelshare.audit.LogSentinelService;
+import jakarta.servlet.http.HttpSession;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -25,16 +26,14 @@ public class AuditController {
         this.logSentinelService = logSentinelService;
     }
 
-    /**
-     * Temporary admin role guard.
-     * Replace with Iman's finalized session/Spring Security check once merged.
-     */
-    private ResponseEntity<?> checkAdmin(String roleHeader) {
-        if (roleHeader == null || roleHeader.isBlank()) {
+    /** The role comes from the server-side session, never from the client. */
+    private ResponseEntity<?> checkAdmin(HttpSession session) {
+        Object role = session.getAttribute("role");
+        if (role == null) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                     .body(Map.of("error", "Authentication required"));
         }
-        if (!"ADMIN".equalsIgnoreCase(roleHeader)) {
+        if (!"ADMIN".equals(role)) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN)
                     .body(Map.of("error", "Admin access required"));
         }
@@ -42,9 +41,8 @@ public class AuditController {
     }
 
     @GetMapping("/logs")
-    public ResponseEntity<?> getLogs(
-            @RequestHeader(value = "X-User-Role", required = false) String role) {
-        ResponseEntity<?> denied = checkAdmin(role);
+    public ResponseEntity<?> getLogs(HttpSession session) {
+        ResponseEntity<?> denied = checkAdmin(session);
         if (denied != null) return denied;
 
         List<AuditLog> logs = auditLogRepository.findAll();
@@ -52,16 +50,14 @@ public class AuditController {
     }
 
     @GetMapping("/alerts")
-    public ResponseEntity<?> getAlerts(
-            @RequestHeader(value = "X-User-Role", required = false) String role) {
-        ResponseEntity<?> denied = checkAdmin(role);
+    public ResponseEntity<?> getAlerts(HttpSession session) {
+        ResponseEntity<?> denied = checkAdmin(session);
         if (denied != null) return denied;
 
         return ResponseEntity.ok(logSentinelService.analyzeAlerts());}
     @GetMapping("/export/csv")
-    public ResponseEntity<?> exportCsv(
-            @RequestHeader(value = "X-User-Role", required = false) String role) {
-        ResponseEntity<?> denied = checkAdmin(role);
+    public ResponseEntity<?> exportCsv(HttpSession session) {
+        ResponseEntity<?> denied = checkAdmin(session);
         if (denied != null) return denied;
 
         String csv = buildCsv(auditLogRepository.findAll());
@@ -72,9 +68,8 @@ public class AuditController {
     }
 
     @GetMapping("/export/txt")
-    public ResponseEntity<?> exportTxt(
-            @RequestHeader(value = "X-User-Role", required = false) String role) {
-        ResponseEntity<?> denied = checkAdmin(role);
+    public ResponseEntity<?> exportTxt(HttpSession session) {
+        ResponseEntity<?> denied = checkAdmin(session);
         if (denied != null) return denied;
 
         String txt = buildTxt(auditLogRepository.findAll());
