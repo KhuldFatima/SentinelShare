@@ -1,0 +1,25 @@
+.ds{--ink:#162544;--sub:#485c7e;--accent:#434fc5;--surface:#ffffffd9;--edge:#cad6ed;--tint:#eef2ff;color-scheme:light;color:var(--ink);min-height:100dvh;display:grid;grid-template-columns:245px 1fr;background:linear-gradient(125deg,#dbf5ff,#f4f6ff 55%,#e6dcff)}
+.ds.night{--ink:#f7faff;--sub:#bdcde7;--accent:#aabfff;--surface:#172542ed;--edge:#455778;--tint:#273961;color-scheme:dark;background:linear-gradient(130deg,#124362,#101831 55%,#402869)}
+.ds nav,.ds section{background:var(--surface);padding:24px;border:1px solid var(--edge)}
+.ds nav,.ds form,.ds label,.ds-result{display:flex;flex-direction:column;gap:18px}
+.ds button,.ds input{border:1px solid var(--edge);border-radius:13px;padding:13px;background:var(--surface);font-weight:600;display:flex;align-items:center;gap:10px}
+.ds nav button{background:transparent;border-color:transparent}
+.ds .ds-brand,.ds h1{font-family:'Space Grotesk',sans-serif;letter-spacing:-.045em}
+.ds .ds-brand{font-size:21px;padding:14px 0;margin-bottom:28px}
+.ds button:hover,.ds [aria-current]{background:var(--tint);color:var(--accent)}
+.ds main{width:min(680px,90%);min-width:0;margin:38px auto}
+.ds header{display:flex;justify-content:space-between;align-items:center}
+.ds strong{color:var(--accent);font-size:12px;letter-spacing:.12em}
+.ds h1{font-size:clamp(34px,5vw,50px);margin:30px 0 0}
+.ds p{color:var(--sub);margin:4px 0 20px}
+.ds section{border-radius:25px;box-shadow:0 20px 60px #3036a111;overflow-wrap:anywhere}
+.ds label{gap:7px;font-weight:600;min-width:0}
+.ds input{width:100%;min-width:0;font-weight:400}
+.ds .ds-file{border:2px dashed var(--edge);background:var(--tint);padding:24px;border-radius:18px;align-items:center;color:var(--accent)}
+.ds-file input{max-width:320px}
+.ds-pair{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.ds .start-btn{justify-content:center;color:white;background:linear-gradient(105deg,#0369a1,#6545d8)}
+.ds button:disabled{opacity:.65;cursor:wait}
+.ds [role=status]:empty{display:none}
+.ds h2{margin:0}
+@media(max-width:760px){.ds{display:block}.ds nav{flex-direction:row;flex-wrap:wrap;gap:4px;padding:10px}.ds .ds-brand{width:100%;margin:0}.ds nav button{padding:8px;font-size:13px}.ds main{margin:0 auto;padding:20px 0}.ds section{padding:16px}.ds .ds-file{padding:14px}}
