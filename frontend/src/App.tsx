@@ -2,7 +2,10 @@ import { useState } from 'react'
 import { Icon } from './ui/icons'
 import './index.css'
 
+import Dashboard from './components/Dashboard'
+
 function App() {
+  const [started, start] = useState(() => new URLSearchParams(location.search).has('token'))
 
   const [darkMode, setDarkMode] = useState(
     () => localStorage.getItem('theme') === 'dark'
@@ -17,6 +20,11 @@ function App() {
       newMode ? 'dark' : 'light'
     )
   }
+
+  if (started) return <Dashboard dark={darkMode} toggle={toggleTheme} home={() => {
+    history.replaceState(null, '', location.pathname)
+    start(false)
+  }} />
 
   return (
     <main className={`welcome ${darkMode ? 'dark' : 'light'}`}>
@@ -49,7 +57,7 @@ function App() {
           Stay in control of every file.
         </p>
 
-        <button className="start-btn">
+        <button className="start-btn" onClick={() => start(true)}>
           Get Started →
         </button>
 
