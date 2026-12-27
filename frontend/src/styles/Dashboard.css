@@ -23,3 +23,68 @@
 .ds [role=status]:empty{display:none}
 .ds h2{margin:0}
 @media(max-width:760px){.ds{display:block}.ds nav{flex-direction:row;flex-wrap:wrap;gap:4px;padding:10px}.ds .ds-brand{width:100%;margin:0}.ds nav button{padding:8px;font-size:13px}.ds main{margin:0 auto;padding:20px 0}.ds section{padding:16px}.ds .ds-file{padding:14px}}
+/* Upload Progress */
+
+.ds-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ds-progress-text {
+  display: flex;
+  justify-content: space-between;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.ds-progress-track {
+  height: 10px;
+  background: var(--tint);
+  border-radius: 20px;
+  overflow: hidden;
+}
+
+.ds-progress-fill {
+  height: 100%;
+  border-radius: 20px;
+  background: linear-gradient(90deg, #0ea5e9, #8054ed);
+  transition: width 0.2s ease;
+}
+
+/* Success and Error Notifications */
+
+.ds-success,
+.ds-error {
+  padding: 14px 18px;
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.ds-success {
+  background: #dcfce7;
+  color: #166534;
+  border: 1px solid #86efac;
+}
+
+.ds-error {
+  background: #fee2e2;
+  color: #991b1b;
+  border: 1px solid #fca5a5;
+}
+
+/* Dark Mode */
+
+.ds.night .ds-success {
+  background: #123d32;
+  color: #86efac;
+  border-color: #227653;
+}
+
+.ds.night .ds-error {
+  background: #45242f;
+  color: #fca5a5;
+  border-color: #98404c;
+}
