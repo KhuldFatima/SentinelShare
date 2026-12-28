@@ -52,8 +52,8 @@ function Receive({token}:{token:string}) {
     finally {setBusy(false)}
   }
   return <form onSubmit={download}>
-    <label>Share link<input required name="link" defaultValue={token ? location.href : ''} placeholder="Paste the link here"/></label>
-    <label>Password (if required)<input name="password" type="password"/></label>
+    <label>Share link<input required name="link" defaultValue={token ? location.href : ''} placeholder="Paste your SentinelShare link here"/></label>
+    <label>Password (if required)<input name="password" type="password" placeholder="Enter file password"/></label>
     <button className="start-btn" disabled={busy}>{busy?'Downloading…':'Download file'}</button>
     <div role="status">{message}</div>
   </form>

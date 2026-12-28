@@ -1,50 +1,214 @@
 import { useCallback, useEffect, useState } from 'react'
 
-type Link = { token: string; fileName: string; status: string; expiresAt: string; downloadsLeft: number }
+type Link = {
+  token: string
+  fileName: string
+  status: string
+  expiresAt: string
+  downloadsLeft: number
+}
 
 export default function LinksManagerPanel() {
   const [links, setLinks] = useState<Link[]>()
   const [message, setMessage] = useState('')
+  const [success, setSuccess] = useState(false)
+  const [copied, setCopied] = useState('')
+  const [loading, setLoading] = useState(false)
+
+  function notify(text: string, ok = false) {
+    setMessage(text)
+    setSuccess(ok)
+  }
 
   const load = useCallback(async () => {
+    setLoading(true)
+
     try {
       const res = await fetch('/api/files/mine')
-      if (res.status === 401) { setMessage('Your session ended. Refresh the page and log in.'); return }
+
+      if (res.status === 401) {
+        setLinks(undefined)
+        notify('Session expired. Please log in again.')
+        return
+      }
+
       if (!res.ok) throw Error()
+
       setLinks(await res.json())
-    } catch { setMessage('Could not load your links. Is Spring Boot running?') }
+    } catch {
+      notify('Could not load your links. Please try again.')
+    } finally {
+      setLoading(false)
+    }
   }, [])
 
-  useEffect(() => { void load() }, [load])
+  useEffect(() => {
+    void load()
+  }, [load])
 
   async function revoke(link: Link) {
-    if (!window.confirm(`Revoke the link for "${link.fileName}"? This cannot be undone.`)) return
+    if (!window.confirm(
+      `Revoke the link for "${link.fileName}"? This cannot be undone.`
+    )) return
+
     setMessage('')
+
     try {
-      const res = await fetch(`/api/files/${encodeURIComponent(link.token)}/destroy`, { method: 'DELETE' })
-      setMessage(res.ok ? 'Link revoked.' : `Could not revoke (HTTP ${res.status}).`)
+      const res = await fetch(
+        `/api/files/${encodeURIComponent(link.token)}/destroy`,
+        { method: 'DELETE' }
+      )
+
+      if (res.ok) {
+        notify('Link revoked successfully.', true)
+      } else {
+        notify(`Could not revoke link (HTTP ${res.status}).`)
+      }
+
       await load()
-    } catch { setMessage('Could not reach the server.') }
+    } catch {
+      notify('Could not reach the server.')
+    }
   }
 
   async function copy(token: string) {
     try {
-      await navigator.clipboard.writeText(`${location.origin}/?token=${token}`)
-      setMessage('Link copied.')
-    } catch { setMessage('Copying was blocked by the browser.') }
+      const url = new URL('/', location.origin)
+      url.searchParams.set('token', token)
+
+      await navigator.clipboard.writeText(url.href)
+
+      setCopied(token)
+      notify('Link copied to clipboard!', true)
+
+      setTimeout(() => {
+        setCopied(current => current === token ? '' : current)
+      }, 2000)
+
+    } catch {
+      notify('Copying was blocked by the browser.')
+    }
   }
 
-  return <div className="ds-result">
-    <button type="button" onClick={() => { setMessage(''); void load() }}>Refresh</button>
-    <div role="status">{message}</div>
-    {links?.length === 0 && <p>You have not created any links yet.</p>}
-    {links?.map(link => <div className="ds-result" key={link.token}>
-      <h2>{link.fileName}</h2>
-      <p>{link.status} · {link.downloadsLeft} download(s) left · Expires {new Date(link.expiresAt).toLocaleString()}</p>
-      {link.status === 'ACTIVE' && <>
-        <button type="button" onClick={() => void copy(link.token)}>Copy link</button>
-        <button type="button" onClick={() => void revoke(link)}>Revoke</button>
-      </>}
-    </div>)}
-  </div>
+  return (
+    <div className="links-panel">
+
+      <div className="links-toolbar">
+        <div>
+          <h3>Your shared files</h3>
+          <span>
+            {links
+              ? `${links.length} total · ${
+                  links.filter(link => link.status === 'ACTIVE').length
+                } active`
+              : 'Checking your links…'}
+          </span>
+        </div>
+
+        <button
+          type="button"
+          className="links-refresh"
+          disabled={loading}
+          onClick={() => {
+            setMessage('')
+            void load()
+          }}
+        >
+          {loading ? 'Refreshing…' : '↻ Refresh'}
+        </button>
+      </div>
+
+      {message && (
+        <div
+          role="status"
+          className={success ? 'ds-success' : 'ds-error'}
+        >
+          {success ? '✓ ' : '⚠ '}
+          {message}
+        </div>
+      )}
+
+      {links?.length === 0 && (
+        <div className="links-empty">
+          <h3>No shared files yet</h3>
+          <p>Your shared files will appear here.</p>
+        </div>
+      )}
+
+      {links?.map(link => (
+        <article className="link-card" key={link.token}>
+
+          <div className="link-card-header">
+            <h2>{link.fileName}</h2>
+
+            <span
+              className={`link-badge ${
+                link.status === 'ACTIVE'
+                  ? 'badge-active'
+                  : link.status === 'DESTROYED'
+                    ? 'badge-destroyed'
+                    : 'badge-expired'
+              }`}
+            >
+              {link.status}
+            </span>
+          </div>
+
+          <div className="link-details">
+
+            <div>
+              <small>Downloads remaining</small>
+              <div className="link-value">
+                {link.status === 'ACTIVE'
+                  ? link.downloadsLeft
+                  : 'Unavailable'}
+              </div>
+            </div>
+
+            <div>
+              <small>Scheduled expiry</small>
+              <div className="link-value">
+                {new Date(link.expiresAt).toLocaleString(
+                  'en-GB',
+                  {
+                    day: 'numeric',
+                    month: 'short',
+                    year: 'numeric',
+                    hour: '2-digit',
+                    minute: '2-digit',
+                    hour12: true
+                  }
+                )}
+              </div>
+            </div>
+
+          </div>
+
+          {link.status === 'ACTIVE' && (
+            <div className="link-actions">
+
+              <button
+                type="button"
+                className="link-copy"
+                onClick={() => void copy(link.token)}
+              >
+                {copied === link.token ? '✓ Copied!' : 'Copy link'}
+              </button>
+
+              <button
+                type="button"
+                className="link-revoke"
+                onClick={() => void revoke(link)}
+              >
+                Revoke
+              </button>
+
+            </div>
+          )}
+
+        </article>
+      ))}
+
+    </div>
+  )
 }

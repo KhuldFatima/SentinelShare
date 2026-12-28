@@ -47,8 +47,25 @@ export default function AuthGate({ children }: { children: ReactNode }) {
   if (user === undefined) return <p>Checking your session…</p>
 
   if (user) return <>
-    <p>Signed in as {user.username}</p>
-    <button type="button" onClick={signOut}>Log out</button>
+    <div className="ds-userbar">
+  <div className="ds-user-info">
+    <div className="ds-avatar">
+      {user.username.charAt(0).toUpperCase()}
+    </div>
+    <div>
+      <small>Signed in as</small>
+      <div className="ds-username">{user.username}</div>
+    </div>
+  </div>
+
+  <button
+    type="button"
+    className="ds-logout"
+    onClick={signOut}
+  >
+    Log out
+  </button>
+</div>
     <div role="status">{message}</div>
     {children}
   </>

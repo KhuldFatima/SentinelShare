@@ -88,3 +88,577 @@
   color: #fca5a5;
   border-color: #98404c;
 }
+.ds-userbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-bottom: 20px;
+  margin-bottom: 22px;
+  border-bottom: 1px solid var(--edge);
+}
+
+.ds-user-info {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.ds-avatar {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #0ea5e9, #8054ed);
+  color: white;
+  display: grid;
+  place-items: center;
+  font-size: 20px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.ds-user-info small {
+  color: var(--sub);
+  font-size: 12px;
+}
+
+.ds-username {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.ds .ds-logout {
+  width: auto;
+  padding: 9px 18px;
+  border-radius: 10px;
+  font-size: 14px;
+  background: transparent;
+  color: var(--sub);
+  transition: all 0.2s ease;
+}
+
+.ds .ds-logout:hover {
+  background: #fee2e2;
+  color: #b91c1c;
+  border-color: #fca5a5;
+}
+/* Compact Send File Layout */
+
+.ds main:has(.ds-file, .ds-result > label) {
+  margin: 18px auto;
+}
+
+.ds main:has(.ds-file, .ds-result > label) h1 {
+  font-size: clamp(30px, 4vw, 40px);
+  margin: 12px 0 8px;
+}
+
+.ds main:has(.ds-file, .ds-result > label) p {
+  margin: 4px 0 12px;
+}
+
+.ds section:has(.ds-file, .ds-result > label) {
+  padding: 20px;
+}
+
+.ds section:has(.ds-file, .ds-result > label)
+.ds-userbar {
+  padding-bottom: 12px;
+  margin-bottom: 14px;
+}
+
+.ds form:has(.ds-file) {
+  gap: 12px;
+}
+
+.ds .ds-file {
+  padding: 16px;
+}
+
+/* Upload Result */
+
+.ds .ds-result:has(> label) {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.ds .ds-result:has(> label) > :not(button) {
+  grid-column: 1 / -1;
+}
+
+.ds .ds-result:has(> label) > [role="status"] {
+  order: -1;
+  padding: 11px 16px;
+}
+
+.ds .ds-result:has(> label) > button {
+  justify-content: center;
+  align-items: center;
+  padding: 12px;
+  width: 100%;
+  margin: 0;
+}
+
+.ds .ds-result:has(> label) > h2 {
+  font-size: 22px;
+  margin: 0;
+}
+
+.ds .ds-result:has(> label) > p {
+  margin: 0 0 4px;
+}
+
+/* Mobile Layout */
+
+@media (max-width: 600px) {
+  .ds .ds-result:has(> label) {
+    grid-template-columns: 1fr;
+  }
+}
+/* MY LINKS */
+
+.links-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.links-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.ds .links-toolbar h3 {
+  font-size: 17px;
+  margin: 0 0 4px;
+  color: var(--ink);
+}
+
+.links-toolbar span {
+  font-size: 13px;
+  color: var(--sub);
+}
+
+.ds .links-refresh {
+  width: auto;
+  padding: 9px 16px;
+  border-radius: 10px;
+  font-size: 14px;
+  color: var(--accent);
+  background: var(--tint);
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.ds .links-refresh:hover {
+  border-color: var(--accent);
+}
+
+/* Individual File Cards */
+
+.link-card {
+  padding: 18px;
+  border: 1px solid var(--edge);
+  border-radius: 16px;
+  background: var(--surface);
+  transition: border-color 0.2s ease;
+}
+
+.link-card:hover {
+  border-color: var(--accent);
+}
+
+.link-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.ds .link-card-header h2 {
+  font-size: 17px;
+  font-weight: 650;
+  color: var(--ink);
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Status Badges */
+
+.link-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: 30px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.6px;
+}
+
+.link-badge::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.badge-active {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.badge-destroyed {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+.badge-expired {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+/* File Information */
+
+.link-details {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  margin-top: 16px;
+}
+
+.link-details small {
+  font-size: 12px;
+  color: var(--sub);
+}
+
+.link-value {
+  margin-top: 4px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+/* Action Buttons */
+
+.link-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.ds .link-actions button {
+  width: auto;
+  padding: 9px 20px;
+  font-size: 14px;
+  border-radius: 10px;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.ds .link-copy {
+  background: var(--tint);
+  color: var(--accent);
+  border: 1px solid var(--edge);
+}
+
+.ds .link-copy:hover {
+  background: #4f46e5;
+  color: white;
+}
+
+.ds .link-revoke {
+  background: #fff1f2;
+  color: #be123c;
+  border: 1px solid #fecdd3;
+}
+
+.ds .link-revoke:hover {
+  background: #e11d48;
+  color: white;
+}
+
+/* Empty State */
+
+.links-empty {
+  text-align: center;
+  padding: 30px 15px;
+  border: 1px dashed var(--edge);
+  border-radius: 16px;
+}
+
+.links-empty h3 {
+  margin: 0 0 8px;
+  color: var(--ink);
+}
+
+/* Dark Mode */
+
+.ds.night .badge-active {
+  background: #123d32;
+  color: #86efac;
+}
+
+.ds.night .badge-destroyed {
+  background: #45242f;
+  color: #fda4af;
+}
+
+.ds.night .badge-expired {
+  background: #49391d;
+  color: #fcd34d;
+}
+
+.ds.night .link-revoke {
+  background: #45242f;
+  color: #fda4af;
+  border-color: #753847;
+}
+
+.ds.night .link-revoke:hover {
+  background: #be123c;
+  color: white;
+}
+
+/* Compact Page Layout */
+
+.ds main:has(.links-panel) {
+  margin: 18px auto;
+}
+
+.ds main:has(.links-panel) h1 {
+  font-size: clamp(30px, 4vw, 40px);
+  margin: 12px 0 8px;
+}
+
+/* Mobile Responsiveness */
+
+@media (max-width: 550px) {
+  .link-details {
+    grid-template-columns: 1fr;
+  }
+
+  .link-actions button {
+    flex: 1;
+  }
+
+  .link-card {
+    padding: 14px;
+  }
+}
+/* Compact My Links Layout */
+
+@media (min-width: 1000px) {
+
+  .ds main:has(.links-panel) {
+    width: min(960px, 92%);
+    margin: 14px auto;
+  }
+
+  .ds main:has(.links-panel) h1 {
+    font-size: 34px;
+    margin: 8px 0;
+  }
+
+  .ds main:has(.links-panel) > p {
+    margin-bottom: 12px;
+  }
+
+  .ds section:has(.links-panel) {
+    padding: 18px 22px;
+  }
+
+  .ds section:has(.links-panel) .ds-userbar {
+    padding-bottom: 10px;
+    margin-bottom: 12px;
+  }
+
+  .links-panel {
+    gap: 10px;
+  }
+
+  .link-card {
+    display: grid;
+    grid-template-columns: 1fr 2fr auto;
+    align-items: center;
+    gap: 16px;
+    padding: 14px 16px;
+    border-radius: 14px;
+  }
+
+  .link-card-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  .ds .link-card-header h2 {
+    font-size: 15px;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+
+  .link-details {
+    margin: 0;
+    gap: 12px;
+    grid-template-columns: 1fr 1.3fr;
+  }
+
+  .link-details small {
+    font-size: 12px;
+  }
+
+  .link-value {
+    font-size: 13px;
+  }
+
+  .link-actions {
+    margin: 0;
+    gap: 8px;
+  }
+
+  .ds .link-actions button {
+    padding: 8px 12px;
+    font-size: 13px;
+  }
+
+  .link-badge {
+    font-size: 10px;
+    padding: 4px 9px;
+  }
+}
+/* Send File - Match My Links Layout */
+
+@media (min-width: 1000px) {
+
+  .ds main:has(.ds-file, .ds-result > label) {
+    width: min(960px, 92%);
+    margin: 14px auto;
+  }
+
+  .ds main:has(.ds-file, .ds-result > label) h1 {
+    font-size: 34px;
+    margin: 8px 0;
+  }
+
+  .ds main:has(.ds-file, .ds-result > label) > p {
+    margin-bottom: 12px;
+  }
+
+  .ds section:has(.ds-file, .ds-result > label) {
+    padding: 18px 22px;
+  }
+
+  .ds section:has(.ds-file, .ds-result > label)
+  .ds-userbar {
+    padding-bottom: 10px;
+    margin-bottom: 12px;
+  }
+
+  .ds form:has(.ds-file) {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px 18px;
+    align-items: end;
+  }
+
+  .ds form:has(.ds-file) .ds-file {
+    grid-column: 1 / -1;
+    flex-direction: row;
+    justify-content: center;
+    align-items: center;
+    flex-wrap: wrap;
+    padding: 18px;
+    gap: 16px;
+  }
+
+  .ds .ds-file input {
+    max-width: 320px;
+    padding: 9px;
+  }
+
+  .ds form:has(.ds-file) .ds-pair {
+    gap: 12px;
+  }
+
+  .ds form:has(.ds-file) input {
+    padding: 11px 14px;
+  }
+
+  .ds form:has(.ds-file) .start-btn {
+    grid-column: 1 / -1;
+    padding: 13px;
+    margin: 0;
+  }
+
+  .ds form:has(.ds-file) .ds-progress,
+  .ds form:has(.ds-file) [role="status"] {
+    grid-column: 1 / -1;
+  }
+
+  .ds .ds-result:has(> label) {
+    gap: 10px;
+  }
+}
+/* Receive File Layout */
+
+@media (min-width: 1000px) {
+
+  .ds main:has(section:not([hidden]) input[name="link"]) {
+    width: min(960px, 92%);
+    margin: 14px auto;
+  }
+
+  .ds main:has(section:not([hidden]) input[name="link"]) h1 {
+    font-size: 34px;
+    margin: 8px 0;
+  }
+
+  .ds main:has(section:not([hidden]) input[name="link"]) > p {
+    margin-bottom: 12px;
+  }
+
+  .ds section:has(input[name="link"]) {
+    padding: 24px;
+  }
+
+  .ds form:has(input[name="link"]) {
+    display: grid;
+    grid-template-columns: 2fr 1fr;
+    gap: 20px;
+    align-items: end;
+  }
+
+  .ds form:has(input[name="link"]) label {
+    min-width: 0;
+    gap: 10px;
+  }
+
+  .ds form:has(input[name="link"]) input {
+    padding: 14px;
+    border-radius: 12px;
+  }
+
+  .ds form:has(input[name="link"]) .start-btn {
+    grid-column: 1 / -1;
+    padding: 14px;
+    margin: 0;
+  }
+
+  .ds form:has(input[name="link"]) [role="status"] {
+    grid-column: 1 / -1;
+    text-align: center;
+    font-size: 14px;
+  }
+}
