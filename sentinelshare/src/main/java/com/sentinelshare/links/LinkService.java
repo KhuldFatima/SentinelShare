@@ -22,6 +22,7 @@ import java.security.SecureRandom;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.Base64;
+import java.util.List;
 import java.util.UUID;
 
 @Service
@@ -140,6 +141,20 @@ public class LinkService {
             remove(record, FileRecord.Status.DESTROYED, "FILE_EXPIRED_WIPED", "Download limit reached");
         }
         return new Download(record.getOriginalFileName(), plaintext);
+    }
+
+    public record Summary(String token, String fileName, String status, String expiresAt,
+                          int downloadsLeft) { }
+
+    /** Only the records owned by this user. */
+    public List<Summary> listFor(Long ownerId) {
+        return repository.findByOwnerIdOrderByCreatedAtDesc(ownerId).stream().map(r -> {
+            // Show EXPIRED at once, even before the scheduler has wiped the file
+            boolean expired = r.getStatus() == FileRecord.Status.ACTIVE && isFinished(r);
+            return new Summary(r.getClaimToken(), r.getOriginalFileName(),
+                    expired ? "EXPIRED" : r.getStatus().name(), r.getExpiresAt().toString(),
+                    Math.max(0, r.getMaxDownloads() - r.getDownloadCount()));
+        }).toList();
     }
 
     /** Manual kill switch. */

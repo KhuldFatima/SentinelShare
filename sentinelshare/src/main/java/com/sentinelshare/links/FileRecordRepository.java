@@ -9,5 +9,7 @@ public interface FileRecordRepository extends JpaRepository<FileRecord, Long> {
 
     Optional<FileRecord> findByClaimToken(String claimToken);
 
+    List<FileRecord> findByOwnerIdOrderByCreatedAtDesc(Long ownerId);
+
     List<FileRecord> findByStatus(FileRecord.Status status);
 }
