@@ -14,6 +14,7 @@ import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.Map;
 
 @RestController
@@ -72,6 +73,11 @@ public class FileController {
                 .header(HttpHeaders.CACHE_CONTROL, "no-store")
                 .contentType(MediaType.APPLICATION_OCTET_STREAM)
                 .body(result.data());
+    }
+
+    @GetMapping("/mine")
+    public List<LinkService.Summary> mine(HttpSession session) {
+        return linkService.listFor(authService.requireUserId(session));
     }
 
     @DeleteMapping("/{token}/destroy")
