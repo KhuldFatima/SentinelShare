@@ -22,6 +22,7 @@ import java.security.SecureRandom;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.Base64;
+import java.util.List;
 import java.util.UUID;
 
 @Service
@@ -68,7 +69,7 @@ public class LinkService {
     }
 
     public FileRecord create(String fileName, byte[] plaintext, String password,
-                             int expiryHours, int maxDownloads) throws Exception {
+                             int expiryHours, int maxDownloads, Long ownerId) throws Exception {
         SecretKey dek = cryptoService.generateKey();
         byte[] encrypted = cryptoService.encrypt(plaintext, dek);
 
@@ -76,6 +77,7 @@ public class LinkService {
         Files.write(path, encrypted);
 
         FileRecord record = new FileRecord();
+        record.setOwnerId(ownerId);
         record.setOriginalFileName(fileName);
         record.setStoredPath(path.toString());
         record.setWrappedDek(cryptoService.wrapKey(dek, masterKey));
@@ -141,9 +143,27 @@ public class LinkService {
         return new Download(record.getOriginalFileName(), plaintext);
     }
 
+    public record Summary(String token, String fileName, String status, String expiresAt,
+                          int downloadsLeft) { }
+
+    /** Only the records owned by this user. */
+    public List<Summary> listFor(Long ownerId) {
+        return repository.findByOwnerIdOrderByCreatedAtDesc(ownerId).stream().map(r -> {
+            // Show EXPIRED at once, even before the scheduler has wiped the file
+            boolean expired = r.getStatus() == FileRecord.Status.ACTIVE && isFinished(r);
+            return new Summary(r.getClaimToken(), r.getOriginalFileName(),
+                    expired ? "EXPIRED" : r.getStatus().name(), r.getExpiresAt().toString(),
+                    Math.max(0, r.getMaxDownloads() - r.getDownloadCount()));
+        }).toList();
+    }
+
     /** Manual kill switch. */
-    public synchronized void destroy(String token) {
+    public synchronized void destroy(String token, Long userId) {
         FileRecord record = find(token);
+        if (!userId.equals(record.getOwnerId())) {
+            audit(record, "ACCESS_DENIED", "Destroy attempted by non-owner");
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only the owner can destroy this link");
+        }
         if (record.getStatus() != FileRecord.Status.ACTIVE) {
             throw new ResponseStatusException(HttpStatus.GONE, "Already removed");
         }
