@@ -18,6 +18,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.security.SecureRandom;
 import java.time.Instant;
 import java.util.Arrays;
@@ -47,6 +48,7 @@ public class LinkService {
                        AuditLoggerService auditLoggerService,
                        SecureWipeService wipeService,
                        @Value("${sentinelshare.master-key:}") String masterKeyBase64,
+                       @Value("${sentinelshare.key-file}") String keyFile,
                        @Value("${sentinelshare.storage-dir:uploads}") String storageDir) throws Exception {
         this.repository = repository;
         this.passwordService = passwordService;
@@ -54,12 +56,33 @@ public class LinkService {
         this.integrityService = integrityService;
         this.wipeService = wipeService;
         this.auditLoggerService = auditLoggerService;
-        // No key configured: make a temporary one (fine because H2 is in-memory too)
-        this.masterKey = masterKeyBase64.isBlank()
-                ? cryptoService.generateKey()
-                : new SecretKeySpec(Base64.getDecoder().decode(masterKeyBase64), "AES");
+        this.masterKey = loadMasterKey(masterKeyBase64, Path.of(keyFile));
         this.storageDir = Path.of(storageDir);
         Files.createDirectories(this.storageDir);
+    }
+
+    /** Uses SENTINEL_MASTER_KEY if set, otherwise a key file kept outside the project. */
+    private SecretKey loadMasterKey(String configured, Path keyFile) throws Exception {
+        String base64 = configured;
+        if (base64.isBlank() && Files.exists(keyFile)) {
+            base64 = Files.readString(keyFile);
+        }
+        if (base64.isBlank()) {
+            // A new key could not open existing files, so stop instead of replacing it
+            if (repository.count() > 0) {
+                throw new IllegalStateException("Master key is missing: restore " + keyFile);
+            }
+            SecretKey key = cryptoService.generateKey();
+            Files.createDirectories(keyFile.toAbsolutePath().getParent());
+            Files.writeString(keyFile, Base64.getEncoder().encodeToString(key.getEncoded()),
+                    StandardOpenOption.CREATE_NEW);
+            return key;
+        }
+        byte[] bytes = Base64.getDecoder().decode(base64.trim());
+        if (bytes.length != 32) {
+            throw new IllegalStateException("Master key must be 32 bytes");
+        }
+        return new SecretKeySpec(bytes, "AES");
     }
 
     public String generateToken() {
