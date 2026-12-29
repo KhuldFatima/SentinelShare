@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { currentUser, login, logout, register, type User } from '../api/authApi'
 import { Icon } from '../ui/icons'
 
-export default function AuthGate({ children }: { children: ReactNode }) {
+export default function AuthGate({ children, onAdmin }: { children: ReactNode; onAdmin: (admin: boolean) => void }) {
   const [user, setUser] = useState<User | null>()
   const [creating, setCreating] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -11,11 +11,19 @@ export default function AuthGate({ children }: { children: ReactNode }) {
   const [showConfirm, setShowConfirm] = useState(false)
 
   useEffect(() => {
-    currentUser().then(setUser).catch(() => {
+    let active = true
+    currentUser().then(account => {
+      if (!active) return
+      setUser(account)
+      onAdmin(account?.role === 'ADMIN')
+    }).catch(() => {
+      if (!active) return
+      onAdmin(false)
       setUser(null)
       setMessage('Unable to connect to the server.')
     })
-  }, [])
+    return () => { active = false }
+  }, [onAdmin])
 
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -41,7 +49,9 @@ export default function AuthGate({ children }: { children: ReactNode }) {
     try {
       if (creating) await register(data)
 
-      setUser(await login(data))
+      const account = await login(data)
+      setUser(account)
+      onAdmin(account.role === 'ADMIN')
       setShowPassword(false)
       setShowConfirm(false)
 
@@ -77,6 +87,7 @@ export default function AuthGate({ children }: { children: ReactNode }) {
 
     try {
       await logout()
+      onAdmin(false)
       setUser(null)
       setCreating(false)
       setMessage('')

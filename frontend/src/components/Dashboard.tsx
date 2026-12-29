@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { AuditTrailPanel } from './AuditTrailPanel'
+import { useCallback, useState } from 'react'
 import Sidebar, { type Page } from './Sidebar'
 import UploadSharePanel from './UploadSharePanel'
 import AuthGate from './AuthGate'
@@ -25,10 +26,16 @@ export default function Dashboard({
     token ? 'Receive a file' : 'Send a file'
   )
 
+  const [admin, setAdmin] = useState(false)
+  const onAdmin = useCallback((allowed: boolean) => {
+    setAdmin(allowed)
+    if (!allowed) setPage(old => old === 'Audit & Alerts' ? 'Send a file' : old)
+  }, [])
+
   return (
     <div className={'ds ' + (dark ? 'night' : 'day')}>
 
-      <Sidebar
+      <Sidebar admin={admin}
         page={page}
         select={setPage}
         home={home}
@@ -113,7 +120,7 @@ export default function Dashboard({
         <h1>{page}</h1>
 
         <p>
-          {page === 'My links'
+          {page === 'Audit & Alerts' ? 'Review file activity and security alerts.' : page === 'My links'
             ? 'See the links you created and revoke any you no longer want.'
             : page === 'Send a file'
               ? 'Choose who can open your file and how long the link lasts.'
@@ -122,7 +129,7 @@ export default function Dashboard({
 
         <section hidden={page === 'Receive a file'}>
 
-          <AuthGate>
+          <AuthGate onAdmin={onAdmin}>
 
             <div hidden={page !== 'Send a file'}>
               <UploadSharePanel />
@@ -132,6 +139,11 @@ export default function Dashboard({
               <LinksManagerPanel />
             )}
 
+            {admin && page === 'Audit & Alerts' && (
+              <div style={{ overflowX: 'auto', maxWidth: '100%' }}>
+                <AuditTrailPanel />
+              </div>
+            )}
           </AuthGate>
 
         </section>
