@@ -662,3 +662,160 @@
     font-size: 14px;
   }
 }
+/* Login and Registration */
+
+.ds .ds-auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.ds .ds-auth-heading {
+  margin-bottom: 4px;
+}
+
+.ds .ds-auth-heading h2 {
+  margin: 0 0 6px;
+  font-size: 25px;
+  font-weight: 700;
+  letter-spacing: -0.6px;
+}
+
+.ds .ds-auth-heading p {
+  margin: 0;
+  font-size: 14px;
+  color: var(--sub);
+}
+
+.ds .ds-auth-form label {
+  font-size: 14px;
+  font-weight: 600;
+  gap: 7px;
+}
+
+.ds .ds-auth-form input {
+  width: 100%;
+  min-width: 0;
+  padding: 13px 15px;
+  border-radius: 12px;
+  font-size: 14px;
+  box-sizing: border-box;
+}
+
+.ds .ds-auth-form input::placeholder {
+  color: #78869a;
+  opacity: 1;
+  font-weight: 400;
+}
+
+.ds.night .ds-auth-form input::placeholder {
+  color: #a3b2cc;
+}
+
+.ds .ds-auth-passwords {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
+  gap: 14px;
+}
+
+.ds .ds-auth-field {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+}
+
+.ds .ds-password-wrapper {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.ds .ds-password-wrapper input {
+  padding-right: 70px;
+}
+
+.ds .ds-password-toggle {
+  position: absolute;
+  right: 10px;
+  width: auto;
+  min-height: 0;
+  padding: 6px 9px;
+  border: none;
+  background: transparent;
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  border-radius: 8px;
+}
+
+.ds .ds-password-toggle:hover {
+  background: var(--tint);
+}
+
+.ds .ds-auth-hint {
+  color: var(--sub);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.5;
+}
+
+.ds .ds-auth-form .start-btn {
+  justify-content: center;
+  width: 100%;
+  padding: 14px;
+  border-radius: 12px;
+  margin-top: 2px;
+}
+
+.ds .ds-auth-switch {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  font-size: 14px;
+  color: var(--sub);
+}
+
+.ds .ds-auth-switch button {
+  width: auto;
+  padding: 5px;
+  border: none;
+  background: transparent;
+  color: var(--accent);
+  font-weight: 700;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.ds .ds-auth-switch button:hover {
+  text-decoration: underline;
+}
+
+.ds .ds-auth-form .ds-error {
+  padding: 11px 15px;
+  border-radius: 10px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+@media (max-width: 600px) {
+  .ds .ds-auth-passwords {
+    grid-template-columns: 1fr;
+  }
+
+  .ds .ds-auth-heading h2 {
+    font-size: 22px;
+  }
+
+  .ds .ds-auth-form {
+    gap: 13px;
+  }
+
+  .ds .ds-auth-switch {
+    font-size: 13px;
+  }
+}
