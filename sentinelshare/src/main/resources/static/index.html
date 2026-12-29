@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SentinelShare — Secure File Upload</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; padding: 24px; background: #f5f7fa; color: #1f2937; }
+    .container { max-width: 560px; margin: 40px auto; background: #fff; padding: 28px; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.06); }
+    h1 { margin-top: 0; font-size: 1.5rem; }
+    .subtitle { color: #6b7280; font-size: 0.9rem; margin-bottom: 20px; }
+    label { display: block; font-size: 0.9rem; font-weight: 600; margin-bottom: 6px; margin-top: 14px; }
+    input[type="file"], input[type="password"], input[type="number"], input[type="text"] {
+      width: 100%; padding: 9px 11px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 0.95rem;
+    }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    button { margin-top: 20px; width: 100%; padding: 10px; border: none; border-radius: 6px; background: #2563eb; color: #fff; font-size: 0.95rem; font-weight: 600; cursor: pointer; }
+    button:disabled { background: #93c5fd; cursor: not-allowed; }
+    .result { display: none; margin-top: 20px; padding: 14px; background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 8px; }
+    .result h3 { margin: 0 0 8px 0; font-size: 1rem; color: #065f46; }
+    .copy-row { display: flex; gap: 8px; margin-top: 8px; }
+    .copy-row button { margin-top: 0; width: auto; padding: 8px 14px; background: #059669; }
+    .error { display: none; margin-top: 16px; padding: 10px; background: #fee2e2; color: #991b1b; border-radius: 6px; font-size: 0.9rem; }
+    .nav { margin-top: 18px; text-align: center; font-size: 0.85rem; }
+    .nav a { color: #2563eb; text-decoration: none; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>SentinelShare</h1>
+    <p class="subtitle">Zero-persistence AES-256-GCM encrypted file sharing with self-destructing claim links.</p>
+
+    <form id="uploadForm">
+      <label for="file">Select File</label>
+      <input type="file" id="file" name="file" required />
+
+      <label for="password">Optional Password Protection</label>
+      <input type="password" id="password" name="password" placeholder="Leave blank for no password" />
+
+      <div class="row">
+        <div>
+          <label for="expiryHours">Expiry (Hours)</label>
+          <input type="number" id="expiryHours" name="expiryHours" value="2" min="1" max="168" />
+        </div>
+        <div>
+          <label for="maxDownloads">Max Downloads</label>
+          <input type="number" id="maxDownloads" name="maxDownloads" value="1" min="1" max="100" />
+        </div>
+      </div>
+
+      <button type="submit" id="submitBtn">Encrypt &amp; Generate Share Link</button>
+    </form>
+
+    <div id="errorBox" class="error"></div>
+
+    <div id="resultBox" class="result">
+      <h3>Share Link Ready</h3>
+      <div class="copy-row">
+        <input type="text" id="shareUrl" readonly />
+        <button type="button" onclick="copyLink()">Copy</button>
+      </div>
+      <p id="metaInfo" style="margin: 8px 0 0; font-size: 0.85rem; color: #065f46;"></p>
+    </div>
+
+    <div class="nav">
+      <a href="/admin.html">Open Admin Audit Dashboard &rarr;</a>
+    </div>
+  </div>
+
+  <script>
+    const form = document.getElementById('uploadForm');
+    const submitBtn = document.getElementById('submitBtn');
+    const errorBox = document.getElementById('errorBox');
+    const resultBox = document.getElementById('resultBox');
+    const shareUrlInput = document.getElementById('shareUrl');
+    const metaInfo = document.getElementById('metaInfo');
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      errorBox.style.display = 'none';
+      resultBox.style.display = 'none';
+
+      const fileInput = document.getElementById('file');
+      if (!fileInput.files.length) {
+        errorBox.textContent = 'Please select a file to upload.';
+        errorBox.style.display = 'block';
+        return;
+      }
+
+      const formData = new FormData();
+      formData.append('file', fileInput.files[0]);
+      const password = document.getElementById('password').value;
+      if (password) formData.append('password', password);
+      formData.append('expiryHours', document.getElementById('expiryHours').value || '2');
+      formData.append('maxDownloads', document.getElementById('maxDownloads').value || '1');
+
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Encrypting & Uploading...';
+
+      try {
+        const res = await fetch('/api/files/upload', { method: 'POST', body: formData });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(data.message || data.error || 'Upload failed (HTTP ' + res.status + ')');
+        }
+
+        const rawUrl = data.claimUrl || data.shareUrl || data.downloadUrl || (data.token ? '/download.html?token=' + encodeURIComponent(data.token) : '');
+        const fullUrl = rawUrl.startsWith('http') ? rawUrl : window.location.origin + (rawUrl.startsWith('/') ? rawUrl : '/' + rawUrl);
+
+        shareUrlInput.value = fullUrl;
+        metaInfo.textContent = `Max downloads: ${data.maxDownloads ?? document.getElementById('maxDownloads').value} | Expires in: ${document.getElementById('expiryHours').value} hour(s)`;
+        resultBox.style.display = 'block';
+      } catch (err) {
+        errorBox.textContent = err.message;
+        errorBox.style.display = 'block';
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Encrypt & Generate Share Link';
+      }
+    });
+
+    function copyLink() {
+      shareUrlInput.select();
+      navigator.clipboard.writeText(shareUrlInput.value).catch(() => document.execCommand('copy'));
+      alert('Share link copied to clipboard!');
+    }
+  </script>
+</body>
+</html>

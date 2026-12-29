@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SentinelShare — Claim Encrypted File</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; padding: 24px; background: #f5f7fa; color: #1f2937; }
+    .container { max-width: 480px; margin: 50px auto; background: #fff; padding: 28px; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.06); }
+    h1 { margin-top: 0; font-size: 1.45rem; }
+    .subtitle { color: #6b7280; font-size: 0.9rem; margin-bottom: 18px; }
+    label { display: block; font-size: 0.9rem; font-weight: 600; margin-bottom: 6px; margin-top: 12px; }
+    input[type="password"] { width: 100%; padding: 9px 11px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 0.95rem; }
+    button { margin-top: 18px; width: 100%; padding: 10px; border: none; border-radius: 6px; background: #2563eb; color: #fff; font-size: 0.95rem; font-weight: 600; cursor: pointer; }
+    button:disabled { background: #93c5fd; cursor: not-allowed; }
+    .badge { display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 0.8rem; font-weight: 600; margin-bottom: 12px; }
+    .badge.ready { background: #dbeafe; color: #1e40af; }
+    .badge.success { background: #dcfce7; color: #166534; }
+    .badge.error { background: #fee2e2; color: #991b1b; }
+    .message { margin-top: 14px; font-size: 0.9rem; }
+    .nav { margin-top: 18px; text-align: center; font-size: 0.85rem; }
+    .nav a { color: #2563eb; text-decoration: none; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Claim Encrypted File</h1>
+    <p class="subtitle">Verify your claim ticket to decrypt and download the file.</p>
+
+    <div id="statusBadge" class="badge ready">Ready</div>
+
+    <form id="downloadForm">
+      <label for="password">Password (if required by sender)</label>
+      <input type="password" id="password" name="password" placeholder="Enter file password (optional)" />
+      <button type="submit" id="downloadBtn">Decrypt &amp; Download File</button>
+    </form>
+
+    <div id="messageBox" class="message"></div>
+
+    <div class="nav">
+      <a href="/index.html">&larr; Upload a new file</a>
+    </div>
+  </div>
+
+  <script>
+    const params = new URLSearchParams(window.location.search);
+    const token = params.get('token');
+    const statusBadge = document.getElementById('statusBadge');
+    const messageBox = document.getElementById('messageBox');
+    const downloadBtn = document.getElementById('downloadBtn');
+    const downloadForm = document.getElementById('downloadForm');
+
+    function setStatus(type, text) {
+      statusBadge.className = 'badge ' + type;
+      statusBadge.textContent = text;
+    }
+
+    if (!token) {
+      setStatus('error', 'Missing Token');
+      messageBox.textContent = 'No claim token found in the URL (?token=...).';
+      downloadBtn.disabled = true;
+    }
+
+    downloadForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!token) return;
+
+      const password = document.getElementById('password').value;
+      downloadBtn.disabled = true;
+      downloadBtn.textContent = 'Verifying & Decrypting...';
+      messageBox.textContent = '';
+
+      try {
+        const body = new URLSearchParams();
+        if (password) body.append('password', password);
+
+        const res = await fetch('/api/files/download/' + encodeURIComponent(token), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: body.toString()
+        });
+
+        if (!res.ok) {
+          const errText = await res.text().catch(() => '');
+          if (res.status === 401 || res.status === 403) {
+            setStatus('error', 'Access Denied');
+            throw new Error('Invalid password or access denied.');
+          } else if (res.status === 404 || res.status === 410) {
+            setStatus('error', 'Expired / Destroyed');
+            throw new Error('This file has expired, reached its download limit, or been destroyed.');
+          }
+          setStatus('error', 'Download Failed');
+          throw new Error(errText || 'Failed to download file (HTTP ' + res.status + ')');
+        }
+
+        const disposition = res.headers.get('Content-Disposition') || '';
+        const match = disposition.match(/filename="?([^";]+)"?/i);
+        const filename = match ? match[1] : 'sentinelshare-file';
+
+        const blob = await res.blob();
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        window.URL.revokeObjectURL(url);
+
+        setStatus('success', 'Downloaded & Verified');
+        messageBox.textContent = `File "${filename}" decrypted and downloaded successfully.`;
+      } catch (err) {
+        messageBox.textContent = err.message;
+      } finally {
+        downloadBtn.disabled = false;
+        downloadBtn.textContent = 'Decrypt & Download File';
+      }
+    });
+  </script>
+</body>
+</html>

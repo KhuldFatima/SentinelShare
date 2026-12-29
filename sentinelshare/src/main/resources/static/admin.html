@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />Bilkul sahi pakda! Pehle hum ne React wala `AuditTrailPanel.tsx` banaya tha, **`admin.html`** ka standalone code abhi tak yahan nahi diya tha.
+
+Agar tumhari team **static HTML (`src/main/resources/static/admin.html`)** bhi rakhna chahti hai (jaise master brief mein likha hai), to yeh raha **`admin.html`** ka complete, ready-to-paste code. Ismein read-only audit log table, eventType/tokenRef filters, summary counters, LogSentinel anomaly alerts, aur Export CSV / TXT buttons sab shamil hain:
+
+### File Path:
+`sentinelshare/src/main/resources/static/admin.html`
+
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SentinelShare — Admin Audit Dashboard</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; padding: 24px; background: #f5f7fa; color: #1f2937; }
+    .container { max-width: 1100px; margin: 0 auto; background: #fff; padding: 24px; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.06); }
+    .header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 20px; }
+    h1 { margin: 0; font-size: 1.5rem; }
+    .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    button, .btn { padding: 8px 14px; border: 1px solid #d1d5db; border-radius: 6px; background: #fff; cursor: pointer; text-decoration: none; color: #111827; font-size: 0.9rem; }
+    button.primary { background: #2563eb; color: #fff; border-color: #2563eb; }
+    .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 20px; }
+    .card { background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 8px; padding: 14px; }
+    .card .label { font-size: 0.8rem; color: #6b7280; }
+    .card .value { font-size: 1.4rem; font-weight: 700; margin-top: 4px; }
+    .filters { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 16px; }
+    .filters input, .filters select { padding: 8px 10px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 0.9rem; }
+    .tabs { display: flex; gap: 8px; margin-bottom: 14px; }
+    .tabs button.active { background: #111827; color: #fff; border-color: #111827; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+    th, td { text-align: left; padding: 10px; border-bottom: 1px solid #e5e7eb; vertical-align: top; }
+    th { background: #f9fafb; font-weight: 600; }
+    code { background: #f3f4f6; padding: 2px 5px; border-radius: 4px; font-size: 0.85em; }
+    .badge { padding: 2px 8px; border-radius: 999px; font-size: 0.75rem; font-weight: 600; }
+    .badge.HIGH { background: #fee2e2; color: #991b1b; }
+    .badge.MEDIUM { background: #fef3c7; color: #92400e; }
+    .badge.LOW { background: #dbeafe; color: #1e40af; }
+    .error { color: #b91c1c; background: #fee2e2; padding: 10px; border-radius: 6px; margin-bottom: 14px; display: none; }
+    .empty { text-align: center; color: #6b7280; padding: 20px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>SentinelShare — Audit Trail &amp; LogSentinel</h1>
+      <div class="actions">
+        <button class="primary" onclick="loadAll()">Refresh</button>
+        <a class="btn" href="/api/audit/export/csv" download="audit_logs.csv">Export CSV</a>
+        <a class="btn" href="/api/audit/export/txt" download="audit_logs.txt">Export TXT</a>
+      </div>
+    </div>
+
+    <div id="errorBox" class="error"></div>
+
+    <div class="cards">
+      <div class="card"><div class="label">Total Audit Events</div><div class="value" id="totalLogs">0</div></div>
+      <div class="card"><div class="label">Anomaly Alerts</div><div class="value" id="totalAlerts">0</div></div>
+      <div class="card"><div class="label">Failed Access / Integrity</div><div class="value" id="totalFailures">0</div></div>
+      <div class="card"><div class="label">Downloads</div><div class="value" id="totalDownloads">0</div></div>
+    </div>
+
+    <div class="tabs">
+      <button id="tabLogs" class="active" onclick="switchTab('logs')">Audit Logs</button>
+      <button id="tabAlerts" onclick="switchTab('alerts')">LogSentinel Alerts</button>
+    </div>
+
+    <div id="logsSection">
+      <div class="filters">
+        <input type="text" id="tokenFilter" placeholder="Filter by tokenRef..." />
+        <select id="eventFilter">
+          <option value="">All Event Types</option>
+          <option value="FILE_UPLOADED">FILE_UPLOADED</option>
+          <option value="LINK_GENERATED">LINK_GENERATED</option>
+          <option value="FILE_DOWNLOADED">FILE_DOWNLOADED</option>
+          <option value="INTEGRITY_VERIFIED">INTEGRITY_VERIFIED</option>
+          <option value="INTEGRITY_FAILED">INTEGRITY_FAILED</option>
+          <option value="ACCESS_DENIED">ACCESS_DENIED</option>
+          <option value="FILE_EXPIRED_WIPED">FILE_EXPIRED_WIPED</option>
+          <option value="FILE_DESTROYED">FILE_DESTROYED</option>
+        </select>
+        <button onclick="loadLogs()">Apply Filters</button>
+      </div>
+
+      <table>
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Event Type</th>
+            <th>Token Ref</th>
+            <th>Timestamp</th>
+            <th>Actor</th>
+            <th>Details</th>
+          </tr>
+        </thead>
+        <tbody id="logsBody"></tbody>
+      </table>
+    </div>
+
+    <div id="alertsSection" style="display: none;">
+      <table>
+        <thead>
+          <tr>
+            <th>Rule</th>
+            <th>Severity</th>
+            <th>Token Ref</th>
+            <th>Message</th>
+          </tr>
+        </thead>
+        <tbody id="alertsBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    function switchTab(tab) {
+      document.getElementById('logsSection').style.display = tab === 'logs' ? 'block' : 'none';
+      document.getElementById('alertsSection').style.display = tab === 'alerts' ? 'block' : 'none';
+      document.getElementById('tabLogs').classList.toggle('active', tab === 'logs');
+      document.getElementById('tabAlerts').classList.toggle('active', tab === 'alerts');
+    }
+
+    function showError(msg) {
+      const box = document.getElementById('errorBox');
+      box.textContent = msg;
+      box.style.display = msg ? 'block' : 'none';
+    }
+
+    async function loadLogs() {
+      const tokenRef = document.getElementById('tokenFilter').value.trim();
+      const eventType = document.getElementById('eventFilter').value;
+      const params = new URLSearchParams();
+      if (tokenRef) params.append('tokenRef', tokenRef);
+      if (eventType) params.append('eventType', eventType);
+
+      const res = await fetch('/api/audit/logs' + (params.toString() ? '?' + params.toString() : ''));
+      if (!res.ok) throw new Error('Failed to load audit logs (HTTP ' + res.status + ')');
+      const logs = await res.json();
+
+      document.getElementById('totalLogs').textContent = logs.length;
+      document.getElementById('totalFailures').textContent = logs.filter(l => l.eventType === 'ACCESS_DENIED' || l.eventType === 'INTEGRITY_FAILED').length;
+      document.getElementById('totalDownloads').textContent = logs.filter(l => l.eventType === 'FILE_DOWNLOADED').length;
+
+      const body = document.getElementById('logsBody');
+      if (!logs.length) {
+        body.innerHTML = '<tr><td colspan="6" class="empty">No audit logs found.</td></tr>';
+        return;
+      }
+      body.innerHTML = logs.map(l => `
+        <tr>
+          <td>${l.id ?? '-'}</td>
+          <td><code>${l.eventType ?? ''}</code></td>
+          <td><code>${l.tokenRef ?? ''}</code></td>
+          <td>${l.timestamp ?? ''}</td>
+          <td>${l.actorInfo ?? '-'}</td>
+          <td>${l.details ?? ''}</td>
+        </tr>
+      `).join('');
+    }
+
+    async function loadAlerts() {
+      const res = await fetch('/api/audit/alerts');
+      if (!res.ok) throw new Error('Failed to load alerts (HTTP ' + res.status + ')');
+      const alerts = await res.json();
+
+      document.getElementById('totalAlerts').textContent = alerts.length;
+      const body = document.getElementById('alertsBody');
+      if (!alerts.length) {
+        body.innerHTML = '<tr><td colspan="4" class="empty">No anomalies detected.</td></tr>';
+        return;
+      }
+      body.innerHTML = alerts.map(a => `
+        <tr>
+          <td><code>${a.rule ?? a.ruleName ?? 'ALERT'}</code></td>
+          <td><span class="badge ${a.severity ?? 'LOW'}">${a.severity ?? 'LOW'}</span></td>
+          <td><code>${a.tokenRef ?? '-'}</code></td>
+          <td>${a.message ?? a.details ?? ''}</td>
+        </tr>
+      `).join('');
+    }
+
+    async function loadAll() {
+      showError('');
+      try {
+        await Promise.all([loadLogs(), loadAlerts()]);
+      } catch (err) {
+        showError(err.message);
+      }
+    }
+
+    loadAll();
+  </script>
+</body>
+</html>
