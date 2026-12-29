@@ -33,3 +33,10 @@ build/
 .vscode/
 
 uploads/
+
+### Local database and secrets ###
+data/
+*.mv.db
+*.trace.db
+*.key
+.env
