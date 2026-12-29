@@ -54,7 +54,7 @@ public class FileController {
 
         return Map.of(
                 "token", record.getClaimToken(),
-                "claimUrl", "/download.html?token=" + record.getClaimToken(),
+                "claimUrl", "/?token=" + record.getClaimToken(),
                 "expiresAt", record.getExpiresAt().toString(),
                 "maxDownloads", record.getMaxDownloads());
     }
