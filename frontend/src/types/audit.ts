@@ -1,16 +1,25 @@
+export type AlertSeverity = 'HIGH' | 'MEDIUM' | 'LOW';
+
 export interface AuditLog {
-  id: number
-  tokenRef: string | null
-  eventType: string
-  timestamp: string
-  actorInfo: string | null
-  details: string | null
+  id: number;
+  eventType: string;
+  tokenRef: string;
+  timestamp: string;
+  actorInfo?: string | null;
+  details?: string | null;
 }
 
 export interface LogSentinelAlert {
-  rule: string
-  severity: string
-  tokenRef: string | null
-  timestamp: string
-  message: string
+  rule: string;
+  severity: AlertSeverity | string;
+  tokenRef?: string | null;
+  timestamp?: string | null;
+  message: string;
+}
+
+export interface AuditFilterParams {
+  eventType?: string;
+  tokenRef?: string;
+  startDate?: string;
+  endDate?: string;
 }

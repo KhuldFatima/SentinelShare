@@ -34,6 +34,9 @@ public class FileRecord {
 
     private Long ownerId;
 
+    // true while the encrypted file still has to be physically removed
+    private Boolean wipePending;
+
     private int maxDownloads = 1;
     private int downloadCount = 0;
     private Instant expiresAt = Instant.now().plusSeconds(2 * 60 * 60);
@@ -46,6 +49,8 @@ public class FileRecord {
     public Long getId() { return id; }
     public String getOriginalFileName() { return originalFileName; }
     public void setOriginalFileName(String v) { originalFileName = v; }
+    public boolean isWipePending() { return Boolean.TRUE.equals(wipePending); }
+    public void setWipePending(boolean v) { wipePending = v; }
     public Long getOwnerId() { return ownerId; }
     public void setOwnerId(Long v) { ownerId = v; }
     public String getStoredPath() { return storedPath; }

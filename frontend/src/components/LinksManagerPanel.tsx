@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useRef, useEffect, useState } from 'react'
 
 type Link = {
   token: string
@@ -13,19 +13,21 @@ export default function LinksManagerPanel() {
   const [message, setMessage] = useState('')
   const [success, setSuccess] = useState(false)
   const [copied, setCopied] = useState('')
-  const [loading, setLoading] = useState(false)
+  const [loading, setLoading] = useState(true)
 
   function notify(text: string, ok = false) {
     setMessage(text)
     setSuccess(ok)
   }
 
+  const request = useRef({ version: 0 })
   const load = useCallback(async () => {
-    setLoading(true)
+    const id = ++request.current.version
 
     try {
       const res = await fetch('/api/files/mine')
 
+      if (id !== request.current.version) return
       if (res.status === 401) {
         setLinks(undefined)
         notify('Session expired. Please log in again.')
@@ -34,16 +36,21 @@ export default function LinksManagerPanel() {
 
       if (!res.ok) throw Error()
 
-      setLinks(await res.json())
+      const data = await res.json()
+      if (id === request.current.version) setLinks(data)
     } catch {
+      if (id !== request.current.version) return
       notify('Could not load your links. Please try again.')
     } finally {
-      setLoading(false)
+      if (id === request.current.version) setLoading(false)
     }
   }, [])
 
   useEffect(() => {
-    void load()
+    const tracker = request.current
+    async function initialLoad() { await load() }
+    void initialLoad()
+    return () => { tracker.version++ }
   }, [load])
 
   async function revoke(link: Link) {
@@ -65,6 +72,7 @@ export default function LinksManagerPanel() {
         notify(`Could not revoke link (HTTP ${res.status}).`)
       }
 
+      setLoading(true)
       await load()
     } catch {
       notify('Could not reach the server.')
@@ -111,6 +119,7 @@ export default function LinksManagerPanel() {
           disabled={loading}
           onClick={() => {
             setMessage('')
+            setLoading(true)
             void load()
           }}
         >

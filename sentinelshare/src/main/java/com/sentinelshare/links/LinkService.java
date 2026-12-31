@@ -76,9 +76,21 @@ public class LinkService {
             Files.createDirectories(keyFile.toAbsolutePath().getParent());
             Files.writeString(keyFile, Base64.getEncoder().encodeToString(key.getEncoded()),
                     StandardOpenOption.CREATE_NEW);
+            // Readable and writable by the owner only (Windows also protects the user folder)
+            java.io.File file = keyFile.toFile();
+            file.setReadable(false, false);
+            file.setReadable(true, true);
+            file.setWritable(false, false);
+            file.setWritable(true, true);
             return key;
         }
-        byte[] bytes = Base64.getDecoder().decode(base64.trim());
+        byte[] bytes;
+        try {
+            bytes = Base64.getDecoder().decode(base64.trim());
+        } catch (IllegalArgumentException e) {
+            // The value itself is never included in the message
+            throw new IllegalStateException("Master key is not valid Base64: check SENTINEL_MASTER_KEY or the key file");
+        }
         if (bytes.length != 32) {
             throw new IllegalStateException("Master key must be 32 bytes");
         }
@@ -118,8 +130,8 @@ public class LinkService {
         }
 
         repository.save(record);
-        audit(record, "FILE_UPLOADED", "Encrypted and stored");
-        audit(record, "LINK_GENERATED", "Claim link issued");
+        audit(record, "FILE_UPLOADED", "user:" + ownerId, "Encrypted and stored");
+        audit(record, "LINK_GENERATED", "user:" + ownerId, "Claim link issued");
         return record;
     }
 
@@ -128,7 +140,7 @@ public class LinkService {
         FileRecord record = find(token);
 
         if (record.getStatus() != FileRecord.Status.ACTIVE) {
-            audit(record, "ACCESS_DENIED", "Link is no longer active");
+            audit(record, "ACCESS_DENIED", "recipient", "Link is no longer active");
             throw new ResponseStatusException(HttpStatus.GONE, "This link is no longer available");
         }
         if (isFinished(record)) {
@@ -137,7 +149,7 @@ public class LinkService {
         }
         if (record.getPasswordHash() != null && !passwordService.verifyPassword(
                 password, record.getPasswordSalt(), record.getPasswordHash())) {
-            audit(record, "ACCESS_DENIED", "Missing or wrong password");
+            audit(record, "ACCESS_DENIED", "recipient", "Missing or wrong password");
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Password required or incorrect");
         }
 
@@ -146,22 +158,23 @@ public class LinkService {
             SecretKey dek = cryptoService.unwrapKey(record.getWrappedDek(), masterKey);
             plaintext = cryptoService.decrypt(Files.readAllBytes(Path.of(record.getStoredPath())), dek);
         } catch (Exception e) {
-            audit(record, "INTEGRITY_FAILED", "Could not decrypt file");
+            audit(record, "INTEGRITY_FAILED", "recipient", "Could not decrypt file");
             throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "File could not be verified");
         }
         if (!integrityService.verifySha256(plaintext, record.getSha256Hash())) {
-            audit(record, "INTEGRITY_FAILED", "SHA-256 mismatch");
+            audit(record, "INTEGRITY_FAILED", "recipient", "SHA-256 mismatch");
             throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "File could not be verified");
         }
 
         record.setDownloadCount(record.getDownloadCount() + 1);
         repository.save(record);
-        audit(record, "INTEGRITY_VERIFIED", "SHA-256 matched");
-        audit(record, "FILE_DOWNLOADED", "Download " + record.getDownloadCount()
+        audit(record, "INTEGRITY_VERIFIED", "recipient", "SHA-256 matched");
+        audit(record, "FILE_DOWNLOADED", "recipient", "Download " + record.getDownloadCount()
                 + " of " + record.getMaxDownloads());
 
         if (record.getDownloadCount() >= record.getMaxDownloads()) {
-            remove(record, FileRecord.Status.DESTROYED, "FILE_EXPIRED_WIPED", "Download limit reached");
+            remove(record, FileRecord.Status.DESTROYED, "FILE_EXPIRED_WIPED",
+                    "recipient", "Download limit reached");
         }
         return new Download(record.getOriginalFileName(), plaintext);
     }
@@ -180,21 +193,27 @@ public class LinkService {
         }).toList();
     }
 
-    /** Manual kill switch. */
-    public synchronized void destroy(String token, Long userId) {
+    /** Manual kill switch. Returns false if the file still has to be physically removed. */
+    public synchronized boolean destroy(String token, Long userId) {
         FileRecord record = find(token);
         if (!userId.equals(record.getOwnerId())) {
-            audit(record, "ACCESS_DENIED", "Destroy attempted by non-owner");
+            audit(record, "ACCESS_DENIED", "user:" + userId, "Destroy attempted by non-owner");
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only the owner can destroy this link");
         }
         if (record.getStatus() != FileRecord.Status.ACTIVE) {
             throw new ResponseStatusException(HttpStatus.GONE, "Already removed");
         }
-        remove(record, FileRecord.Status.DESTROYED, "FILE_DESTROYED", "Manual kill switch");
+        return remove(record, FileRecord.Status.DESTROYED, "FILE_DESTROYED",
+                "user:" + userId, "Manual kill switch");
     }
 
-    /** Called by the scheduler. */
+    /** Called by the scheduler: closes finished links and retries failed deletions. */
     public synchronized void cleanup() {
+        for (FileRecord record : repository.findByWipePendingTrue()) {
+            if (wipe(record)) {
+                audit(record, "CLEANUP_COMPLETED", "SYSTEM", "Pending file removal succeeded");
+            }
+        }
         for (FileRecord record : repository.findByStatus(FileRecord.Status.ACTIVE)) {
             if (isFinished(record)) {
                 expire(record);
@@ -209,20 +228,35 @@ public class LinkService {
     private void expire(FileRecord record) {
         FileRecord.Status status = record.getDownloadCount() >= record.getMaxDownloads()
                 ? FileRecord.Status.DESTROYED : FileRecord.Status.EXPIRED;
-        remove(record, status, "FILE_EXPIRED_WIPED", "Automatic cleanup");
+        remove(record, status, "FILE_EXPIRED_WIPED", "SYSTEM", "Automatic cleanup");
     }
 
-    private void remove(FileRecord record, FileRecord.Status status, String event, String reason) {
+    private boolean remove(FileRecord record, FileRecord.Status status, String event,
+                           String actor, String reason) {
         // Delete the key first: without it the file can never be decrypted
         record.setWrappedDek(null);
         record.setStatus(status);
+        record.setWipePending(true);
         repository.save(record);
+        if (wipe(record)) {
+            audit(record, event, actor, reason);
+            return true;
+        }
+        audit(record, "CLEANUP_FAILED", actor, "File removal failed and will be retried: " + reason);
+        return false;
+    }
+
+    private boolean wipe(FileRecord record) {
         try {
             wipeService.secureWipe(Path.of(record.getStoredPath()));
-            audit(record, event, reason);
-        } catch (IOException e) {
-            System.err.println("Wipe failed for record " + record.getId() + ": " + e.getMessage());
+        } catch (IOException | RuntimeException e) {
+            System.err.println("Wipe failed for record " + record.getId()
+                    + ": " + e.getClass().getSimpleName());
+            return false;
         }
+        record.setWipePending(false);
+        repository.save(record);
+        return true;
     }
 
     private FileRecord find(String token) {
@@ -230,13 +264,12 @@ public class LinkService {
                 () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Invalid link"));
     }
 
-    private void audit(FileRecord record, String eventType, String details) {
+    private void audit(FileRecord record, String eventType, String actor, String details) {
         try {
             // Never log the real token: anyone reading the logs could use it
             String tokenRef = integrityService.computeSha256(
                     record.getClaimToken().getBytes(StandardCharsets.UTF_8)).substring(0, 12);
-           auditLoggerService.log(tokenRef, eventType, details);
-            // auditLoggerService.log(tokenRef, eventType, details);
+            auditLoggerService.log(tokenRef, eventType, actor, details);
             System.out.println("[AUDIT] " + tokenRef + " " + eventType + " - " + details);
         } catch (Exception e) {
             System.err.println("Audit logging failed: " + e.getMessage());
