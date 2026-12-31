@@ -288,3 +288,18 @@
     grid-template-columns: 1fr;
   }
 }
+.ds button.atp-btn-primary,
+.ds button.atp-btn-primary:hover:not(:disabled) {
+  background: linear-gradient(105deg, #0369a1, #6545d8);
+  border-color: transparent;
+  color: #fff;
+  justify-content: center;
+}
+
+.ds .atp-filters :is(input, select, button) {
+  box-sizing: border-box;
+  height: 3rem;
+  border-radius: 13px;
+  padding: 0 0.8rem;
+  justify-content: center;
+}

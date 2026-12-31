@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useRef, useEffect, useMemo, useState } from 'react';
 import {
   AuditAccessError,
   downloadAuditExport,
@@ -53,17 +53,19 @@ export const AuditTrailPanel: React.FC = () => {
   const [startDate, setStartDate] = useState<string>('');
   const [endDate, setEndDate] = useState<string>('');
 
+  const request = useRef({ version: 0 })
   const loadData = useCallback(async () => {
-    setLoading(true);
-    setError(null);
+    const id = ++request.current.version
     try {
       const [logsData, alertsData] = await Promise.all([
         fetchAuditLogs(),
         fetchAuditAlerts(),
       ]);
+      if (id !== request.current.version) return
       setLogs(logsData);
       setAlerts(alertsData);
     } catch (err) {
+      if (id !== request.current.version) return
       setLogs([]);
       setAlerts([]);
       if (err instanceof AuditAccessError) {
@@ -72,12 +74,15 @@ export const AuditTrailPanel: React.FC = () => {
         setError('Unable to load audit logs and anomaly alerts. Please try again.');
       }
     } finally {
-      setLoading(false);
+      if (id === request.current.version) setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    void loadData();
+    const tracker = request.current
+    async function initialLoad() { await loadData() }
+    void initialLoad()
+    return () => { tracker.version++ }
   }, [loadData]);
 
   const handleExport = async (format: 'csv' | 'txt') => {
@@ -160,7 +165,7 @@ export const AuditTrailPanel: React.FC = () => {
           <button
             type="button"
             className="atp-btn atp-btn-primary"
-            onClick={() => void loadData()}
+            onClick={() => { setLoading(true); setError(null); void loadData() }}
             disabled={loading}
           >
             {loading ? 'Refreshing...' : 'Refresh'}

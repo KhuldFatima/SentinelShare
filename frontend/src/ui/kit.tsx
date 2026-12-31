@@ -1,54 +1,6 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Icon } from './icons';
-
-/* ------------------------------------------------------------ helpers */
-export function useNow(intervalMs = 1000): number {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const t = window.setInterval(() => setNow(Date.now()), intervalMs);
-    return () => window.clearInterval(t);
-  }, [intervalMs]);
-  return now;
-}
-
-export async function copyText(text: string): Promise<boolean> {
-  try {
-    await navigator.clipboard.writeText(text);
-    return true;
-  } catch {
-    const ta = document.createElement('textarea');
-    ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
-    document.body.appendChild(ta); ta.select();
-    const ok = document.execCommand('copy');
-    ta.remove();
-    return ok;
-  }
-}
-
-export const shortHash = (h: string, n = 8): string => (h && h.length > n * 2 ? `${h.slice(0, n)}…${h.slice(-n)}` : h);
-export const timeHM = (iso: string): string => {
-  const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? '—' : d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-};
-export const dateTime = (iso: string): string => {
-  const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? '—' : d.toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
-};
-export function timeAgo(iso: string, now = Date.now()): string {
-  const s = Math.max(0, Math.floor((now - Date.parse(iso)) / 1000));
-  if (!Number.isFinite(s)) return '—';
-  if (s < 10) return 'just now';
-  if (s < 60) return `${s}s ago`;
-  if (s < 3600) return `${Math.floor(s / 60)}m ago`;
-  if (s < 86400) return `${Math.floor(s / 3600)}h ago`;
-  return `${Math.floor(s / 86400)}d ago`;
-}
-export const buildShareUrl = (token: string): string => `${window.location.origin}/?share=${token}`;
-
-/* ------------------------------------------------------------ toasts */
-type ToastKind = 'ok' | 'err' | 'info';
-const ToastCtx = createContext<(message: string, kind?: ToastKind) => void>(() => undefined);
-export const useToast = () => useContext(ToastCtx);
+import { ToastCtx, type ToastKind } from './kitHelpers';
 
 export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [items, setItems] = useState<Array<{ id: number; message: string; kind: ToastKind }>>([]);
@@ -78,11 +30,11 @@ export const AnimatedNumber: React.FC<{ value: number; decimals?: number; suffix
   const [shown, setShown] = useState(value);
   const from = useRef(value);
   useEffect(() => {
-    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) { setShown(value); from.current = value; return; }
+    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     const start = performance.now(); const a = from.current; const dur = 800;
     let raf = 0;
     const tick = (t: number) => {
-      const k = Math.min(1, (t - start) / dur); const e = 1 - Math.pow(1 - k, 3);
+      const k = reduced ? 1 : Math.min(1, (t - start) / dur); const e = 1 - Math.pow(1 - k, 3);
       setShown(a + (value - a) * e);
       if (k < 1) raf = requestAnimationFrame(tick); else from.current = value;
     };
@@ -97,10 +49,10 @@ const GLYPHS = '0123456789abcdef#$%&@*+=<>?';
 export const ScrambleText: React.FC<{ text: string; duration?: number; className?: string }> = ({ text, duration = 900, className }) => {
   const [out, setOut] = useState(text);
   useEffect(() => {
-    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) { setOut(text); return; }
+    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     const start = performance.now(); let raf = 0;
     const tick = (t: number) => {
-      const k = Math.min(1, (t - start) / duration);
+      const k = reduced ? 1 : Math.min(1, (t - start) / duration);
       const settled = Math.floor(text.length * k);
       let s = '';
       for (let i = 0; i < text.length; i++) s += i < settled || text[i] === ' ' ? text[i] : GLYPHS[Math.floor(Math.random() * GLYPHS.length)];
@@ -157,7 +109,7 @@ function smooth(points: Array<[number, number]>, yMin = -Infinity, yMax = Infini
 }
 
 export const Sparkline: React.FC<{ values: number[]; color?: string; width?: number; height?: number }> = ({ values, color = '#22d3ee', width = 92, height = 34 }) => {
-  const id = useMemo(() => `sp${Math.random().toString(36).slice(2, 8)}`, []);
+  const id = useId();
   const max = Math.max(1, ...values);
   const pts: Array<[number, number]> = values.map((v, i) => [(i / Math.max(1, values.length - 1)) * width, height - 3 - (v / max) * (height - 8)]);
   const line = smooth(pts);
