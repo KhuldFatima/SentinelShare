@@ -1,76 +1,120 @@
 # SentinelShare
 
-Share an encrypted file through a link that expires after a chosen time or number of downloads. The sender can revoke access early. Recipients can download without creating an account.
+**Encrypted file sharing with expiring links, download limits and an audit trail.**
 
-Built for the Software Engineering course at UET Lahore by Khuld Fatima, Iman Irfan and Khadija.
+[Quick start](#quick-start) · [Admin access](#admin-access) · [Security model](#security-model) · [Testing](#testing) · [Source code](#source-code)
 
-## How it works
+SentinelShare lets a sender decide how long a file stays available and how many times it can be downloaded. Recipients open a link without creating an account. Administrators can review file activity and investigate unusual access patterns.
 
-1. **Send a file.** Sign in, choose a file up to 10 MB, set an expiry and download limit, and optionally add a file password.
-2. **Share the link.** Send the generated URL to the recipient. For password-protected files, communicate the password separately.
-3. **Receive a file.** Open the link or paste it into **Receive a file**. Enter the file password if prompted.
-4. **Manage access.** Open **My links** to check remaining downloads or revoke a link. Expired and exhausted links stop granting access. The backend retries failed cleanup.
-5. **Review activity.** Administrators can filter audit events, inspect LogSentinel alerts and export reports as CSV or TXT.
+## A one-time transfer
 
-LogSentinel flags patterns such as repeated failed access and a successful download following earlier failures. An alert gives an administrator a reason to review the event history.
+Suppose you need to send a document that should be available for two hours and downloaded only once.
 
-## Run locally
+1. Sign in and open **Send a file**. Choose a file up to 10 MB.
+2. Set **Expires in hours** to `2` and **Download limit** to `1`. Add a file password if needed.
+3. Choose **Encrypt & create link**. Share the link with the recipient and send the password through a separate channel.
+4. The recipient opens the link, enters the password if prompted and downloads the file.
 
-Use PowerShell with Git, JDK 17 and Node.js 22.12+ with npm. The repository includes the Maven wrapper.
+The first successful download closes the link. If nobody downloads the file, access expires after two hours. The sender can revoke it earlier from **My links**.
 
-### Terminal 1 — Spring Boot API
+## Workspace
+
+| View | Who can use it | What it does |
+| --- | --- | --- |
+| Send a file | Signed-in users | Encrypt an upload and set access limits |
+| My links | File owner | Review expiry, check remaining downloads and revoke access |
+| Receive a file | Anyone with a valid link | Download a file after any required password check |
+| Audit & Alerts | Administrators | Filter events, review LogSentinel alerts and export CSV or TXT reports |
+
+LogSentinel flags repeated access failures, successful downloads after earlier failures and activity outside configured hours. Administrators can use the token reference to follow related events across the audit trail.
+
+## Quick start
+
+The React 19 and TypeScript frontend runs on Vite. The Java 17 backend uses Spring Boot 4.2 and a file-backed H2 database. The Maven wrapper is included.
+
+**Prerequisites** — Git, JDK 17, Node.js 22.12+ and npm. The commands below use Windows PowerShell.
+
+### 1. Start the backend
 
 ```powershell
 git clone https://github.com/KhuldFatima/SentinelShare.git
-cd SentinelShare
-cd sentinelshare
+Set-Location SentinelShare\sentinelshare
 .\mvnw.cmd spring-boot:run
 ```
 
-### Terminal 2 — React and TypeScript frontend
+For an administrator account on first launch, follow [Admin access](#admin-access) before running the last command.
 
-Open another terminal at the repository root (the folder containing both frontend and sentinelshare).
+### 2. Start the frontend
+
+Open a second terminal in the repository root, where the `frontend` and `sentinelshare` folders sit side by side.
 
 ```powershell
 npm.cmd --prefix frontend ci
 npm.cmd --prefix frontend run dev
 ```
 
-Open [localhost:5173](http://localhost:5173). Vite forwards requests under `/api` to Spring Boot on port 8080. Both processes must stay running. Links containing localhost work only on the machine running the application.
+Open **[localhost:5173](http://localhost:5173/)** and keep both terminals running. Vite forwards `/api` requests to Spring Boot on port `8080`.
 
-### Optional administrator setup
+> **Local demo tip** — Open a generated link in a private window on the same computer to try the recipient flow without the sender's session. A link containing `localhost` points to the device that opens it.
 
-To create the initial `admin` account, run the following from the backend directory before starting Spring Boot. Stop the existing backend first if it is already running.
+## Admin access
+
+To create the initial `admin` account, stop the backend if it is running. In the `sentinelshare` backend folder, start it with a unique password supplied at the prompt.
 
 ```powershell
-$secret = Read-Host "Choose a unique admin password" -AsSecureString
-$env:SENTINEL_ADMIN_PASSWORD = [System.Net.NetworkCredential]::new("", $secret).Password
+$secret = Read-Host "Choose an admin password" -AsSecureString
 try {
+    $env:SENTINEL_ADMIN_PASSWORD = [System.Net.NetworkCredential]::new("", $secret).Password
     .\mvnw.cmd spring-boot:run
 } finally {
-    Remove-Item Env:SENTINEL_ADMIN_PASSWORD
+    Remove-Item Env:SENTINEL_ADMIN_PASSWORD -ErrorAction SilentlyContinue
+    $secret.Dispose()
 }
 ```
 
-Sign in as `admin` and select **Audit & Alerts**. The startup setting creates an account only when needed. Changing it does not reset an existing password.
+Sign in as `admin` and open **Audit & Alerts**. This setting creates the account on first use. Changing it later does not reset an existing administrator password.
 
-## Storage and security boundaries
+## Security model
 
-The server encrypts file contents with AES-GCM and protects each file key with a master key. It checks SHA-256 integrity during download. Account passwords use salted PBKDF2-HMAC-SHA256.
-
-| Local resource | Purpose |
+| Control | Implementation |
 | --- | --- |
-| `sentinelshare/data/` | File-backed H2 database for accounts, link records and audit history |
+| File encryption | AES-GCM with a per-file key protected by a master key |
+| File integrity | SHA-256 verification during download |
+| Account passwords | Salted PBKDF2-HMAC-SHA256 hashes |
+| Access lifetime | Expiry, download limits, owner revocation and cleanup retries |
+| Audit history | File events and access decisions linked by token reference |
+
+**Scope and limitations.** SentinelShare is a local academic application. Encryption takes place on the server, which handles plaintext during upload and download. Revocation stops future access through the link. It cannot remove copies already downloaded by recipients. Physical erasure depends on the storage device.
+
+<details>
+<summary><strong>Storage paths and key management</strong></summary>
+
+Start the backend from the same working directory each time so it resolves the same database and upload paths.
+
+| Default location | Contents |
+| --- | --- |
+| `sentinelshare/data/` | H2 database with accounts, link records and audit history |
 | `sentinelshare/uploads/` | Encrypted file contents |
-| `~/.sentinelshare/master.key` | Default master key generated outside the repository |
+| `~/.sentinelshare/master.key` | Generated master key outside the repository |
 
-Start the backend from the same directory each time. An optional `SENTINEL_MASTER_KEY` supplies a Base64-encoded 32-byte key instead of the generated key. Preserve the same key across restarts. Losing it can make existing uploads unreadable. Keep keys, database files and uploads out of Git.
+You can supply a Base64-encoded 32-byte key through `SENTINEL_MASTER_KEY`. Preserve the same key across restarts. Losing it can make existing uploads unreadable. Keep keys, database files and uploads out of version control.
 
-This is a local academic application. The server handles plaintext during upload and download. Revocation and cleanup affect the server copy only. They cannot erase copies already downloaded by recipients or guarantee physical erasure on every storage device.
+</details>
 
-## Verification
+## Testing
 
-From the repository root, run the frontend checks and backend suite.
+The verified backend run passed **42 tests across 12 test classes**, with zero failures, errors or skipped tests. The frontend production build and ESLint checks also passed.
+
+| Backend coverage | Tests |
+| --- | ---: |
+| Encryption, integrity and secure wipe | 16 |
+| API validation, authentication and ownership | 9 |
+| Audit access and LogSentinel rules | 8 |
+| Link lifecycle, cleanup and restart persistence | 8 |
+| Spring application startup | 1 |
+| **Total** | **42** |
+
+Run the checks from the repository root after installing the frontend dependencies.
 
 ```powershell
 npm.cmd --prefix frontend run lint
@@ -83,11 +127,15 @@ try {
 }
 ```
 
-The integration run for [PR #7](https://github.com/KhuldFatima/SentinelShare/pull/7) passed 42 backend tests with zero failures, errors or skips. Coverage includes authentication, ownership, link expiry, cleanup retries, restart persistence, encryption, integrity checks and audit access.
+## Source code
 
-## Explore the code
-
-- [React components](frontend/src/components/) — workspace, recipient view and admin panel
-- [Frontend API clients](frontend/src/api/) — requests to Spring Boot
-- [Java backend](sentinelshare/src/main/java/com/sentinelshare/) — controllers, authentication, file lifecycle, security and auditing
+- [React components](frontend/src/components/) — sender, recipient and administrator views
+- [API clients](frontend/src/api/) — frontend requests to Spring Boot
+- [Java backend](sentinelshare/src/main/java/com/sentinelshare/) — controllers, authentication, file lifecycle, encryption and auditing
 - [Backend tests](sentinelshare/src/test/java/com/sentinelshare/) — unit and integration tests
+
+---
+
+**Software Engineering · UET Lahore**
+
+Khuld Fatima · Iman Irfan · Khadija
