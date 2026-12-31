@@ -11,5 +11,7 @@ public interface FileRecordRepository extends JpaRepository<FileRecord, Long> {
 
     List<FileRecord> findByOwnerIdOrderByCreatedAtDesc(Long ownerId);
 
+    List<FileRecord> findByWipePendingTrue();
+
     List<FileRecord> findByStatus(FileRecord.Status status);
 }

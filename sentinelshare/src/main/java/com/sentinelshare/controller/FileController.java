@@ -7,6 +7,7 @@ import jakarta.servlet.http.HttpSession;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -41,6 +42,9 @@ public class FileController {
         Long ownerId = authService.requireUserId(session);
         if (file.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "File is empty");
+        }
+        if (file.getSize() > 10 * 1024 * 1024) {
+            throw new ResponseStatusException(HttpStatusCode.valueOf(413), "File is larger than 10 MB");
         }
         if (expiryHours < 1 || expiryHours > 168 || maxDownloads < 1 || maxDownloads > 100) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid expiry or download limit");
@@ -83,7 +87,7 @@ public class FileController {
     @DeleteMapping("/{token}/destroy")
     public Map<String, String> destroy(@PathVariable("token") String token,
                                        HttpSession session) {
-        linkService.destroy(token, authService.requireUserId(session));
-        return Map.of("status", "DESTROYED");
+        boolean removed = linkService.destroy(token, authService.requireUserId(session));
+        return Map.of("status", "DESTROYED", "fileRemoval", removed ? "COMPLETE" : "PENDING");
     }
 }
